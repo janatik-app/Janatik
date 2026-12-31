@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة المالك</title>
+<style>
+body{font-family:Tahoma,system-ui,sans-serif;background:#0F1A17;color:#E9F1EC;margin:0;padding:14px;line-height:1.7}
+main{max-width:640px;margin:auto}.card{background:#162622;border:1px solid #25392F;border-radius:16px;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #25392F;background:#fff;color:#111;margin-bottom:8px;font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:8px 14px;background:#3FA37F;color:#06120E;font-weight:700;margin:4px 0 0 4px;cursor:pointer}
+button.ghost{background:#1C312A;color:#E9F1EC}button.bad{background:#B4483C;color:#fff}button.on{background:#D6B560}
+.muted{color:#9DB0A7;font-size:.85rem}.new{border-color:#D6B560}
+</style></head><body><main>
+<h2>👑 لوحة المالك</h2>
+<form class="card" id="login"><input id="email" type="email" placeholder="الإيميل" autocomplete="username" required><input id="pass" type="password" placeholder="الباسورد" autocomplete="current-password" required><button>دخول</button></form>
+<div id="nav" hidden></div><p id="msg" class="muted" role="status"></p><div id="view"></div>
+</main><script>
+"use strict";
+const KEY="AIzaSyCFYaE-d9gwY2fuHnJbyUmqbm_bD1K7TLo",DOCS="https://firestore.googleapis.com/v1/projects/jannatak-c8141/databases/(default)/documents";
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let session=null,tab="users",data=[];
+async function api(url,body,method){
+  if(session&&Date.now()>session.until){
+    const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${KEY}`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:session.refresh})});
+    const j=await r.json(); if(!r.ok){logout();throw new Error("سجّل الدخول من جديد");} keep({token:j.id_token,refresh:j.refresh_token,until:Date.now()+(j.expires_in-60)*1000});
+  }
+  const r=await fetch(url,{method:method||(body?"POST":"GET"),headers:{"Content-Type":"application/json",...(session?{Authorization:"Bearer "+session.token}:{})},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({})); if(!r.ok){const e=new Error(j.error?.message||r.status);e.status=r.status;throw e;} return j;
+}
+function keep(v){session=v;try{v?localStorage.setItem("jannatak-owner",JSON.stringify(v)):localStorage.removeItem("jannatak-owner");}catch(e){}}
+function logout(){keep(null);$("#login").hidden=false;$("#nav").hidden=true;$("#view").innerHTML="";}
+const val=f=>f?.stringValue??f?.timestampValue??(f?.integerValue!=null?Number(f.integerValue):f?.booleanValue);
+async function all(coll){
+  let out=[],page="";
+  do{const j=await api(`${DOCS}/${coll}?pageSize=300${page?"&pageToken="+page:""}`);out=out.concat(j.documents||[]);page=j.nextPageToken;}while(page);
+  return out.map(d=>({id:d.name.split("/").pop(),...Object.fromEntries(Object.entries(d.fields||{}).map(([k,v])=>[k,val(v)]))}));
+}
+const when=t=>t?new Date(t).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
+const TABS={users:"الأعضاء",inbox:"البريد",ratings:"التقييمات",reports:"البلاغات",messages:"المجلس"};
+const STATUS={pending:"⏳ منتظر",active:"✅ مقبول",banned:"⛔ محظور"};
+const b=(act,id,label,cls="ghost")=>`<button class="${cls}" data-a="${act}" data-id="${esc(id)}">${label}</button>`;
+function nav(){$("#nav").innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===tab?"on":"ghost"}" data-a="tab" data-id="${k}">${v}</button>`).join("")+b("tab",tab,"🔄 تحديث")+b("out","","خروج");}
+function draw(){
+  const v=$("#view");
+  if(tab==="users"){
+    const on=u=>Date.now()-new Date(u.lastSeen)<3*60*1000, order={pending:0,active:1,banned:2};
+    data.sort((x,y)=>(order[x.status]??0)-(order[y.status]??0)||(y.points||0)-(x.points||0));
+    v.innerHTML=`<p>الأعضاء: ${data.length} • متصل الآن: ${data.filter(on).length}</p>`+data.map(u=>`<div class="card ${u.status==="pending"?"new":""}"><b>${on(u)?"🟢":"⚪"} ${esc(u.name)}</b> — ${u.points||0} نقطة<div class="muted">${STATUS[u.status]||STATUS.pending} • ${on(u)?"متصل الآن":"آخر ظهور: "+when(u.lastSeen||u.at)}</div>
+      ${u.status!=="active"?b("active",u.id,u.status==="banned"?"فك الحظر":"قبول",""):""}${u.status!=="banned"?b("banned",u.id,"حظر","bad"):""}${b("remove",u.id,"إخراج")}</div>`).join("");
+  } else {
+    data.sort((x,y)=>String(y.at).localeCompare(String(x.at)));
+    v.innerHTML=(tab==="ratings"&&data.length?`<p>المتوسط: ${(data.reduce((a,r)=>a+r.stars,0)/data.length).toFixed(1)} ⭐ (${data.length})</p>`:"")+
+    (data.map(m=>`<div class="card ${tab==="inbox"&&!m.read?"new":""}"><b>${esc(m.name)}</b> <span class="muted">${when(m.at)}</span>${tab==="inbox"?` <span class="muted">• ${m.read?"مقروءة":"غير مقروءة"}</span>`:""}${tab==="ratings"?` ${"⭐".repeat(Math.min(5,m.stars||0))}`:""}<div>${esc(m.text??m.comment)}</div>
+      ${tab==="inbox"?b("read",m.id,m.read?"اجعلها غير مقروءة":"تمت القراءة",""):""}${tab!=="ratings"?b("who",m.id,"من المرسل؟"):""}${b("del",m.id,"حذف","bad")}</div>`).join("")||'<p class="muted">لا يوجد شيء بعد.</p>');
+  }
+}
+async function load(){nav();$("#msg").textContent="جاري التحميل…";try{data=await all(tab);draw();$("#msg").textContent="";}catch(e){$("#msg").textContent=e.status===403?"هذا الحساب ليس حساب المالك، أو قواعد Firebase لم تُنشر.":"تعذّر التحميل: "+e.message;}}
+async function setStatus(id,status){await api(`${DOCS}/users/${id}?updateMask.fieldPaths=status`,{fields:{status:{stringValue:status}}},"PATCH");}
+const gone=path=>api(`${DOCS}/${path}`,null,"DELETE");
+async function authorOf(m){
+  if(tab==="inbox") return m.uid;
+  const id=tab==="reports"?m.msg:m.id; return val((await api(`${DOCS}/messageAuthors/${id}`)).fields.uid);
+}
+document.addEventListener("click",async e=>{
+  const el=e.target.closest("[data-a]"); if(!el) return;
+  const a=el.dataset.a,id=el.dataset.id,m=data.find(x=>x.id===id);
+  if(a==="out") return logout();
+  if(a==="tab"){tab=id;return load();}
+  /* زر الحذف والإخراج يحتاج ضغطتين */
+  if((a==="del"||a==="remove"||a==="banned")&&el.dataset.sure!=="1"){el.dataset.sure="1";el.textContent="اضغط للتأكيد";return;}
+  try{
+    if(a==="active"||a==="banned") await setStatus(id,a);
+    else if(a==="remove") await gone("users/"+id);
+    else if(a==="read") await api(`${DOCS}/inbox/${id}?updateMask.fieldPaths=read`,{fields:{read:{booleanValue:!m.read}}},"PATCH");
+    else if(a==="who"){
+      const uid=await authorOf(m); const u=await api(`${DOCS}/users/${uid}`);
+      el.outerHTML=`<p class="muted">المرسل: ${esc(val(u.fields.name))}</p>${b("banned",uid,"احظر المرسل","bad")}`;return;
+    }
+    else if(a==="del"){
+      if(tab==="messages"){await gone("messages/"+id);await gone("messageAuthors/"+id);}
+      else if(tab==="reports"){await gone("messages/"+m.msg);await gone("reports/"+id);}
+      else await gone(`${tab}/${id}`);
+    }
+    load();
+  }catch(err){$("#msg").textContent="لم تتم العملية: "+err.message;}
+});
+$("#login").addEventListener("submit",async e=>{
+  e.preventDefault();$("#msg").textContent="";
+  try{const j=await api(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${KEY}`,{email:$("#email").value.trim(),password:$("#pass").value,returnSecureToken:true});
+    keep({token:j.idToken,refresh:j.refreshToken,until:Date.now()+(j.expiresIn-60)*1000});$("#pass").value="";start();
+  }catch(err){$("#msg").textContent="الإيميل أو الباسورد غلط، أو لا يوجد إنترنت.";}
+});
+function start(){$("#login").hidden=true;$("#nav").hidden=false;load();}
+try{session=JSON.parse(localStorage.getItem("jannatak-owner"));}catch(e){}
+if(session) start();
+</script></body></html>

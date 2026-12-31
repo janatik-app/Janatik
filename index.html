@@ -30,7 +30,7 @@ header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px s
 .logo{font-family:Amiri,serif;font-size:1.7rem;font-weight:700;color:var(--primary);margin-inline-end:auto}
 .pill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-weight:700;font-size:.9rem;color:var(--gold-text)}
 .icon{width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--line)}
-nav{position:fixed;bottom:0;inset-inline:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);
+nav{position:fixed;bottom:0;inset-inline:0;z-index:30;display:grid;grid-template-columns:repeat(5,1fr);
   background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 nav button{display:flex;flex-direction:column;align-items:center;font-size:.72rem;color:var(--muted);border-radius:14px;padding:4px}
 nav button span{font-size:1.35rem;line-height:1.4}
@@ -140,6 +140,16 @@ footer{text-align:center;padding:20px 10px;color:var(--muted);font-size:.83rem}
 .opt.ok{border-color:var(--primary);background:var(--soft);font-weight:800}
 .opt.no{border-color:#B4483C}
 select.input{max-width:220px}
+.sub{display:none}.sub.on{display:flex}
+.art summary{cursor:pointer;font-weight:800;color:var(--primary)}
+.art p{margin-top:8px}
+.warn{border:2px solid var(--gold);background:var(--soft)}
+.msg{background:var(--soft);border-radius:14px;padding:8px 12px;margin-bottom:8px;overflow-wrap:anywhere}
+.msg.mine{border:1px solid var(--gold)}
+.msg header{position:static;border:0;background:none;display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+#chatList{max-height:52vh;overflow:auto}
+textarea.input{min-height:90px;resize:vertical}
+.pick{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
 </style>
 </head>
 <body>
@@ -147,7 +157,6 @@ select.input{max-width:220px}
   <div class="bar">
     <div class="logo">🌴 جنتك</div>
     <div class="pill" title="نقاط تحفيزية شخصية">✦ <span id="topPts">0</span></div>
-    <button class="icon" data-act="admin" id="adminBtn" aria-label="المسجلين" hidden>👑</button>
     <button class="icon" data-act="sound" id="soundBtn" aria-label="كتم أو تشغيل الصوت والاهتزاز">🔊</button>
     <button class="icon" data-act="theme" id="themeBtn" aria-label="تبديل الوضع الليلي">🌙</button>
   </div>
@@ -156,6 +165,7 @@ select.input{max-width:220px}
 
 <main class="wrap">
   <div class="card hello" id="hello"></div>
+  <div class="chips sub" id="subnav"></div>
   <!-- بستاني -->
   <section id="s-garden">
     <div class="cols">
@@ -228,15 +238,31 @@ select.input{max-width:220px}
     </div>
   </section>
 
+  <section id="s-duha"><div style="max-width:560px;margin:auto" id="duha"></div></section>
+  <section id="s-more"><div style="max-width:620px;margin:auto" id="more"></div></section>
+
+  <section id="s-chat"><div style="max-width:620px;margin:auto">
+    <div class="card" id="chatGate"></div>
+    <div class="card" id="chatBox">
+      <h2 style="margin-top:0">💬 المجلس</h2><p class="muted">تكلّم بالحسنى. «مجهول» يخفي اسمك عن الأعضاء، لكن صاحب التطبيق يستطيع معرفتك عند الإساءة.</p>
+      <div id="chatList" aria-live="polite"></div>
+      <form id="chatForm"><textarea class="input" id="chatText" maxlength="500" required placeholder="اكتب رسالتك…" style="min-height:60px"></textarea>
+      <div class="pick"><label><input type="radio" name="chatAs" value="name" checked> باسمي</label><label><input type="radio" name="chatAs" value="anon"> مجهول</label></div>
+      <button class="btn">إرسال</button></form>
+    </div>
+  </div></section>
+
   <!-- المسابقة -->
   <section id="s-quiz"><div style="max-width:560px;margin:auto">
     <div class="card" id="quizBox"></div>
     <div class="card" id="board"></div>
+    <div class="card" id="expert"></div>
+    <div class="card" id="expertBoard"></div>
   </div></section>
 
   <footer>
     البستان والنقاط والأوسمة وسائل تشجيع وتنظيم شخصية فقط، وليست مقياساً للأجر عند الله، والفريضة أعظم قدراً من النافلة.<br>
-    القبول والأجر والمضاعفة بيد الله وحده. تقدمك محفوظ على جهازك. اسمك وآخر دخول ونتيجة المسابقة فقط تُحفظ على الإنترنت.
+    القبول والأجر والمضاعفة بيد الله وحده. تقدمك محفوظ على جهازك. اسمك ونقاطك ونتائجك ورسائلك تُحفظ على الإنترنت.
   </footer>
 </main>
 
@@ -321,11 +347,11 @@ const CATS = [["ghiras","غِراس وكنوز الجنة"],["wird","أذكار 
 /* ========= 3) الحالة والحفظ ========= */
 const KEY = "jannatak-v1";
 const dateKey = (d=new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const newDay = () => ({date:dateKey(),prayers:{},sunnah:{},counts:{},ward:false,juzToday:0,active:false});
+const newDay = () => ({duha:0,duhaNudged:false,date:dateKey(),prayers:{},sunnah:{},counts:{},ward:false,juzToday:0,active:false});
 const fresh = () => ({
   theme: matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light", sound:true, font:1.35, points:0,
   stats:{palms:0,treasures:0,hawqala:0,rawatibHouses:0,ikhlasHouses:0,tasbih:0,prayerDays:0,juzTotal:0},
-  khatma:[], history:[], earned:{}, juz:[], name:"", dialect:"eg", quiz:{week:"",i:0,score:0,pick:-1}, board:[], consent:false, streak:0, lastActive:"", custom:[], day:newDay(),
+  khatma:[], history:[], earned:{}, juz:[], name:"", dialect:"eg", quiz:{week:"",i:0,score:0,pick:-1}, board:[], consent:false, consentV:0, status:"", expert:{week:"",i:0,score:0,pick:-1,sent:false}, duhaRemind:true, streak:0, lastActive:"", custom:[], day:newDay(),
   tasbih:{id:"palm",target:33,count:0}
 });
 function load(){
@@ -544,6 +570,7 @@ function renderHome(){
    <div class="row" style="flex-wrap:nowrap;margin:8px 0"><div class="track" style="flex:1"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
    ${q("الصلوات الخمس",prayerCount()+"/5",prayerCount()===5,"prayers")}
    ${q("السنن الرواتب",rakaat()+"/12 ركعة",rakaat()===12,"prayers")}
+   ${q("صلاة الضحى (نافلة)",S.day.duha?S.day.duha+" ركعات":"لم تُسجَّل",!!S.day.duha,"duha")}
    ${q("أذكار الصباح أو المساء",Math.round(adh*100)+"%",adh===1,"adhkar")}
    ${q("ورد القرآن اليومي",ward?"تم":"لم يتم",ward,"khatma")}
    ${ward?"":`<button class="btn ghost" data-act="ward" style="margin-top:8px">📖 قرأت وردي اليوم</button>`}`;
@@ -601,9 +628,12 @@ function clean(x){
   base.name=str(x.name).slice(0,30); if(DIALECTS[x.dialect]) base.dialect=x.dialect;
   base.board=list(x.board).filter(e=>e&&isDate(e.w)).map(e=>({w:e.w,name:str(e.name).slice(0,30),score:Math.min(10,num(e.score))}));
   if(x.quiz&&isDate(x.quiz.week)) base.quiz={week:x.quiz.week,i:Math.min(10,num(x.quiz.i)),score:Math.min(10,num(x.quiz.score)),pick:Number.isInteger(x.quiz.pick)?x.quiz.pick:-1};
+  base.duhaRemind=x.duhaRemind!==false;
+  if(x.expert&&isDate(x.expert.week)) base.expert={week:x.expert.week,i:Math.min(10,num(x.expert.i)),score:Math.min(10,num(x.expert.score)),pick:Number.isInteger(x.expert.pick)?x.expert.pick:-1,sent:!!x.expert.sent};
+  base.status=S.status; base.consentV=S.consentV; base.consent=S.consent;
   Object.entries(x.earned||{}).forEach(([k,v])=>{if(isDate(v)) base.earned[str(k)]=v;});
   if(x.day.date===dateKey()) base.day={...base.day,prayers:{...x.day.prayers},sunnah:{...x.day.sunnah},ward:!!x.day.ward,active:!!x.day.active,juzToday:num(x.day.juzToday),
-    counts:Object.fromEntries(Object.entries(x.day.counts||{}).map(([k,v])=>[k,num(v)]))};
+    duha:Math.min(8,num(x.day.duha)),counts:Object.fromEntries(Object.entries(x.day.counts||{}).map(([k,v])=>[k,num(v)]))};
   return base;
 }
 async function restore(file){
@@ -689,7 +719,7 @@ function renderTop(){
   $("#themeBtn").textContent=S.theme==="dark"?"☀️":"🌙";
   $("#soundBtn").textContent=S.sound?"🔊":"🔇";
 }
-function renderAll(){renderTop();renderHello();renderQuiz();renderHome();renderLog();renderPrayers();renderKhatma();renderList();renderTasbih();animatePoints();}
+function renderAll(){renderTop();renderHello();renderExpert();renderChatGate();renderDuha();renderMore();renderQuiz();renderHome();renderLog();renderPrayers();renderKhatma();renderList();renderTasbih();animatePoints();}
 
 /* ========= 8) الصلوات والقرآن ========= */
 function togglePrayer(id){
@@ -770,7 +800,7 @@ async function share(){
 function resetData(){
   modal(`<p>سيُحذف كل تقدمك وإحصائياتك. هل تريد المتابعة؟</p>`,[["متابعة",()=>
     modal(`<p><b>تأكيد أخير:</b> لا يمكن التراجع بعد الحذف.</p>`,[["إلغاء"],["نعم، احذف كل شيء",()=>{
-      const keep={theme:S.theme,sound:S.sound,font:S.font,name:S.name,dialect:S.dialect,consent:S.consent}; S={...fresh(),...keep}; S.juz=[]; shownPts=0; save(); renderAll();
+      const keep={theme:S.theme,sound:S.sound,font:S.font,name:S.name,dialect:S.dialect,consent:S.consent,consentV:S.consentV,status:S.status,expert:S.expert,duhaRemind:S.duhaRemind}; S={...fresh(),...keep}; S.juz=[]; shownPts=0; save(); renderAll();
     },"danger"]])],["إلغاء"]]);
 }
 
@@ -803,14 +833,14 @@ function welcome(ask){
   const w=$("#welcome"); clearTimeout(welcomeTimer);
   const stars=Array.from({length:40},(_,i)=>`<i class="twinkle" style="left:${(i*37)%100}%;top:${(i*53)%70}%;animation-delay:${i%7*.3}s"></i>`).join("");
   w.innerHTML=stars+(ask
-   ?`<form class="box" id="nameForm"><span class="palm">🌴</span><h1>جنتك</h1><p>${dl().q}</p><input id="nameInput" maxlength="30" required autocomplete="off" value="${esc(S.name)}"><p style="font-size:.8rem;margin-bottom:10px">بالضغط على «تم»: اسمك وتاريخ آخر دخول بيوصلوا لصاحب التطبيق، واسمك ونتيجة المسابقة بيظهروا للمشتركين فيها.</p><button class="btn">تم</button><div style="margin-top:14px">اللهجة: ${dialectSelect()}</div></form>`
+   ?`<form class="box" id="nameForm"><span class="palm">🌴</span><h1>جنتك</h1><p>${dl().q}</p><input id="nameInput" maxlength="30" required autocomplete="off" value="${esc(S.name)}"><p style="font-size:.8rem;margin-bottom:10px">بالضغط على «تم»: اسمك ونقاطك وآخر ظهور ورسائلك وتقييمك تصل لصاحب التطبيق، واسمك ونتيجة المسابقة ورسائل المجلس تظهر للأعضاء.</p><button class="btn">تم</button><div style="margin-top:14px">اللهجة: ${dialectSelect()}</div></form>`
    :`<div class="box"><span class="palm">🌴</span><h1>${dl().hi} ${esc(S.name)}</h1><p>${dl().m[msgIndex%dl().m.length]}</p></div>`);
   w.classList.add("on");
   if(!ask) welcomeTimer=setTimeout(()=>w.classList.remove("on"),2600);
 }
 $("#welcome").addEventListener("submit",e=>{
   e.preventDefault(); const n=$("#nameInput").value.trim(); if(!n) return;
-  S.name=n; S.consent=true; save(); renderAll(); welcome(false); register(); loadBoard(true);
+  S.name=n; S.consent=true; S.consentV=2; save(); renderAll(); welcome(false); sync();
 });
 $("#welcome").addEventListener("click",()=>{if(!$("#nameForm")) $("#welcome").classList.remove("on");});
 document.addEventListener("change",e=>{
@@ -874,7 +904,7 @@ function renderBoard(){
   const top=online.last.length?Math.max(...online.last.map(x=>x.score)):0;
   const rows=[...(online.rows||[])].sort((a,b)=>b.score-a.score);
   $("#board").innerHTML=`<div class="row between"><b>ترتيب الأسبوع</b><button class="btn ghost" data-act="refresh">تحديث</button></div>`+
-   (online.error?'<p class="muted">تعذّر الاتصال. اتأكد من النت ودوس «تحديث».</p>':
+   (!active()?`<p class="muted">${gateText()}</p>`:online.error?'<p class="muted">تعذّر الاتصال. اتأكد من النت ودوس «تحديث».</p>':
     online.rows===null?'<p class="muted">جاري التحميل…</p>':
     rows.map((x,i)=>`<div class="quest"><span>${["🥇","🥈","🥉"][i]||"▫️"} ${esc(x.name)}</span><b>${x.score}/10</b></div>`).join("")||'<p class="muted">لسه مفيش نتايج الأسبوع ده. كن أول واحد.</p>')+
    (online.last.length?`<p style="margin-top:8px">👑 فائز الأسبوع اللي فات: <b>${esc(online.last.filter(x=>x.score===top).map(x=>x.name).join("، "))}</b> (${top}/10)</p>`:"");
@@ -884,87 +914,191 @@ function sendScore(){
   if(navigator.share) navigator.share({text}).catch(()=>copy(text)); else copy(text);
 }
 
-/* ========= 9د) Firebase: التسجيل والمسابقة ولوحة المالك ========= */
+/* ========= 9د) Firebase: العضوية والمجلس والرسائل ========= */
 const FB={key:"AIzaSyCFYaE-d9gwY2fuHnJbyUmqbm_bD1K7TLo",project:"jannatak-c8141"};
-const DOCS=`https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents`;
-const AUTH=m=>`https://identitytoolkit.googleapis.com/v1/accounts:${m}?key=${FB.key}`;
+const ROOT=`projects/${FB.project}/databases/(default)/documents`;
+const DOCS=`https://firestore.googleapis.com/v1/${ROOT}`;
 const readKey=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
 const writeKey=(k,v)=>{try{v?localStorage.setItem(k,JSON.stringify(v)):localStorage.removeItem(k);}catch(e){}};
-const sessions={player:readKey("jannatak-player"),owner:readKey("jannatak-owner")};
-function keep(who,v){sessions[who]=v;writeKey("jannatak-"+who,v);}
+let session=readKey("jannatak-player");
+const keep=v=>{session=v;writeKey("jannatak-player",v);};
 async function api(url,body,token,method){
   const r=await fetch(url,{method:method||(body?"POST":"GET"),headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body:body?JSON.stringify(body):undefined});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error((j.error||j[0]?.error||{}).message||r.status);e.status=r.status;throw e;}
   return j;
 }
-async function refresh(who){
-  const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB.key}`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:sessions[who].refresh})});
-  const j=await r.json(); if(!r.ok) throw new Error("refresh");
-  keep(who,{uid:j.user_id,token:j.id_token,refresh:j.refresh_token,until:Date.now()+(j.expires_in-60)*1000});
-}
 let signing=null;
-async function player(){
-  if(sessions.player){ if(Date.now()>sessions.player.until) await refresh("player"); return sessions.player; }
-  signing=signing||api(AUTH("signUp"),{returnSecureToken:true}).then(j=>keep("player",{uid:j.localId,token:j.idToken,refresh:j.refreshToken,until:Date.now()+(j.expiresIn-60)*1000})).finally(()=>signing=null);
-  await signing; return sessions.player;
+async function signIn(){
+  if(session&&Date.now()<session.until) return;
+  if(session){
+    const r=await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB.key}`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:session.refresh})});
+    const j=await r.json();
+    if(r.ok) return keep({uid:j.user_id,token:j.id_token,refresh:j.refresh_token,until:Date.now()+(j.expires_in-60)*1000});
+    if(r.status!==400) throw new Error("refresh");
+    keep(null);
+  }
+  const j=await api(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB.key}`,{returnSecureToken:true});
+  keep({uid:j.localId,token:j.idToken,refresh:j.refreshToken,until:Date.now()+(j.expiresIn-60)*1000});
 }
-const str=v=>({stringValue:String(v)});
-async function register(){
-  if(!S.consent||!S.name) return;
-  try{const u=await player(); await api(`${DOCS}/users/${u.uid}`,{fields:{name:str(S.name.slice(0,30)),at:str(new Date().toISOString())}},u.token,"PATCH");}catch(e){}
+async function player(){ signing=signing||signIn().finally(()=>signing=null); await signing; return session; }
+const str=v=>({stringValue:String(v)}), int=v=>({integerValue:String(Math.max(0,Math.round(v)))});
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const serverTime=f=>[{fieldPath:f,setToServerValue:"REQUEST_TIME"}];
+const commit=(writes,token)=>api(`${DOCS}:commit`,{writes},token);
+const active=()=>S.status==="active";
+const myName=()=>S.name.slice(0,30);
+
+/* العضوية: تسجيل، حالة، نقاط، آخر ظهور */
+let syncing=null;
+function sync(){ syncing=syncing||doSync().finally(()=>syncing=null); return syncing; }
+async function doSync(){
+  if(S.consentV<2||!S.name) return;
+  try{
+    const u=await player(); let doc=null;
+    try{doc=await api(`${DOCS}/users/${u.uid}`,null,u.token);}catch(e){if(e.status!==404) throw e;}
+    const old=doc?.fields?.status?.stringValue, status=old||"pending";
+    if(status!=="banned"){
+      const fields={name:str(myName()),points:int(S.points),...(old?{}:{status:str("pending")})};
+      await commit([{update:{name:`${ROOT}/users/${u.uid}`,fields},...(old?{updateMask:{fieldPaths:["name","points"]}}:{}),updateTransforms:serverTime("lastSeen")}],u.token);
+    }
+    const changed=S.status!==status; S.status=status; save(); showGate();
+    if(changed){renderChatGate();renderBoard();renderExpert();if(active()){loadBoard(true);if(tab==="chat") loadChat(true);}}
+  }catch(e){}
 }
-async function uploadScore(){
-  const z=S.quiz; if(!S.consent||!S.name||z.week!==weekKey()||z.i<10||z.sent) return;
+function showGate(){
+  let g=$("#banned");
+  if(S.status!=="banned"){g?.remove();return;}
+  if(g) return;
+  g=document.createElement("div"); g.id="banned";
+  g.style.cssText="position:fixed;inset:0;z-index:90;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center";
+  g.textContent="تم إيقاف عضويتك في هذا التطبيق من صاحبه."; document.body.appendChild(g);
+}
+const gateText=()=>S.consentV<2||!S.name?"اكتب اسمك أولاً من شاشة الترحيب.":S.status==="pending"?"⏳ طلبك عند صاحب التطبيق. بعد الموافقة يُفتح لك المجلس وترتيب المسابقة.":"جاري الاتصال… تأكد من الإنترنت.";
+setInterval(()=>{if(!document.hidden) sync();},2*60*1000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden) sync();});
+
+/* ترتيب المسابقتين */
+async function uploadScore(coll,z){
+  if(!active()||z.week!==weekKey()||z.i<10||z.sent) return;
   try{
     const u=await player();
-    await api(`${DOCS}/scores?documentId=${z.week}_${u.uid}`,{fields:{week:str(z.week),name:str(S.name.slice(0,30)),score:{integerValue:String(z.score)}}},u.token);
+    await api(`${DOCS}/${coll}?documentId=${z.week}_${u.uid}`,{fields:{week:str(z.week),name:str(myName()),score:int(z.score)}},u.token);
     z.sent=true; save();
   }catch(e){ if(e.status===409){z.sent=true;save();} }
 }
-async function weekRows(week,token){
-  const j=await api(`${DOCS}:runQuery`,{structuredQuery:{from:[{collectionId:"scores"}],where:{fieldFilter:{field:{fieldPath:"week"},op:"EQUAL",value:str(week)}}}},token);
+async function weekRows(coll,week,token){
+  const j=await api(`${DOCS}:runQuery`,{structuredQuery:{from:[{collectionId:coll}],where:{fieldFilter:{field:{fieldPath:"week"},op:"EQUAL",value:str(week)}}}},token);
   return j.filter(x=>x.document).map(x=>{const f=x.document.fields;return{name:String(f.name?.stringValue||""),score:Number(f.score?.integerValue)||0};});
 }
 let loading=false;
 async function loadBoard(force){
-  if(!S.consent||loading||(!force&&online.week===weekKey()&&Date.now()-online.at<60000)) return;
+  if(!active()||loading||(!force&&online.week===weekKey()&&Date.now()-online.at<60000)) return;
   loading=true;
   try{
-    await uploadScore();
+    await uploadScore("scores",S.quiz); await uploadScore("expert",S.expert);
     const u=await player(), w=weekKey(), d=new Date(w+"T12:00:00"); d.setDate(d.getDate()-7);
-    const [rows,last]=await Promise.all([weekRows(w,u.token),weekRows(dateKey(d),u.token)]);
-    online={week:w,rows,last,error:false,at:Date.now()};
+    const [rows,last,ex]=await Promise.all([weekRows("scores",w,u.token),weekRows("scores",dateKey(d),u.token),weekRows("expert",w,u.token)]);
+    online={week:w,rows,last,expert:ex,error:false,at:Date.now()};
   }catch(e){online={...online,week:weekKey(),error:true,at:Date.now()};}
-  loading=false; renderBoard();
+  loading=false; renderBoard(); renderExpert();
 }
 
-/* المالك: 5 ضغطات على اسم «جنتك» تفتح تسجيل الدخول */
-let taps=0,tapTimer;
-$(".logo").addEventListener("click",()=>{
-  clearTimeout(tapTimer); tapTimer=setTimeout(()=>taps=0,2000);
-  if(++taps<5) return; taps=0;
-  if(sessions.owner) return showUsers();
-  modal(`<h2>دخول المالك</h2><input class="input" id="ownEmail" type="email" placeholder="الإيميل" autocomplete="username"><input class="input" id="ownPass" type="password" placeholder="الباسورد" autocomplete="current-password" style="margin-top:8px">`,
-    [["دخول",()=>ownerLogin($("#ownEmail").value.trim(),$("#ownPass").value)],["إلغاء"]]);
-});
-async function ownerLogin(email,password){
+/* المجلس */
+let chat=[],chatAt="",chatBusy=false;
+function renderChatGate(){ $("#chatGate").hidden=active(); $("#chatBox").hidden=!active(); $("#chatGate").textContent=active()?"":gateText(); }
+async function loadChat(full){
+  if(!active()||chatBusy) return; chatBusy=true;
   try{
-    const j=await api(AUTH("signInWithPassword"),{email,password,returnSecureToken:true});
-    keep("owner",{uid:j.localId,token:j.idToken,refresh:j.refreshToken,until:Date.now()+(j.expiresIn-60)*1000});
-    showOwnerButton(); showUsers();
-  }catch(e){toast("الإيميل أو الباسورد غلط، أو مفيش نت.");}
+    const u=await player(), q={from:[{collectionId:"messages"}],orderBy:[{field:{fieldPath:"at"},direction:"DESCENDING"}],limit:50};
+    if(!full&&chatAt) q.where={fieldFilter:{field:{fieldPath:"at"},op:"GREATER_THAN",value:{timestampValue:chatAt}}};
+    const j=await api(`${DOCS}:runQuery`,{structuredQuery:q},u.token);
+    const got=j.filter(x=>x.document).map(x=>{const f=x.document.fields;return{id:x.document.name.split("/").pop(),name:f.name?.stringValue||"",text:f.text?.stringValue||"",at:f.at?.timestampValue||""};}).reverse();
+    if(full) chat=[];
+    chat=chat.concat(got.filter(m=>!chat.some(c=>c.id===m.id))).slice(-100);
+    if(chat.length) chatAt=chat[chat.length-1].at;
+    if(full||got.length) renderChat();
+  }catch(e){ if(full) $("#chatList").innerHTML='<p class="muted">تعذّر تحميل الرسائل. تأكد من الإنترنت.</p>'; }
+  chatBusy=false;
 }
-const showOwnerButton=()=>{$("#adminBtn").hidden=!sessions.owner;};
-async function showUsers(){
+function renderChat(){
+  const l=$("#chatList");
+  l.innerHTML=chat.map(m=>`<div class="msg ${m.name===myName()?"mine":""}"><header><b>${esc(m.name)}</b><span>${esc(new Date(m.at).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}))}</span></header><div>${esc(m.text)}</div><button class="muted" data-act="report" data-v="${esc(m.id)}">إبلاغ</button></div>`).join("")||'<p class="muted">ابدأ الحديث بكلمة طيبة.</p>';
+  l.scrollTop=l.scrollHeight;
+}
+let lastSent=0;
+$("#chatForm").addEventListener("submit",async e=>{
+  e.preventDefault(); const text=$("#chatText").value.trim(); if(!text||!active()) return;
+  if(Date.now()-lastSent<5000) return toast("انتظر ثوانٍ قبل الرسالة التالية.");
+  lastSent=Date.now();
+  const anon=new FormData(e.target).get("chatAs")==="anon", id=newId();
   try{
-    if(Date.now()>sessions.owner.until) await refresh("owner");
-    let users=[],page="";
-    do{const j=await api(`${DOCS}/users?pageSize=300${page?"&pageToken="+page:""}`,null,sessions.owner.token);users=users.concat(j.documents||[]);page=j.nextPageToken;}while(page);
-    const list=users.map(d=>({name:d.fields?.name?.stringValue||"",at:d.fields?.at?.stringValue||""})).sort((a,b)=>b.at.localeCompare(a.at));
-    modal(`<h2>المسجلين: ${list.length}</h2>`+(list.map(u=>`<div class="quest"><span>${esc(u.name)}</span><span class="muted">${esc(new Date(u.at).toLocaleDateString("ar-EG"))}</span></div>`).join("")||'<p class="muted">لسه مفيش حد.</p>'),
-      [["إغلاق"],["خروج",()=>{keep("owner",null);showOwnerButton();}]]);
-  }catch(e){toast(e.status===403?"الحساب ده مش حساب المالك.":"تعذّر تحميل القايمة.");}
+    const u=await player();
+    await commit([{update:{name:`${ROOT}/messages/${id}`,fields:{text:str(text),name:str(anon?"مجهول":myName())}},updateTransforms:serverTime("at")},
+      {update:{name:`${ROOT}/messageAuthors/${id}`,fields:{uid:str(u.uid)}}}],u.token);
+    $("#chatText").value=""; await loadChat(false);
+  }catch(err){toast("لم تُرسل الرسالة. حاول مرة أخرى.");sync();}
+});
+async function report(id){
+  const m=chat.find(x=>x.id===id); if(!m) return;
+  try{const u=await player(); await commit([{update:{name:`${ROOT}/reports/${id}_${u.uid}`,fields:{msg:str(id),name:str(m.name),text:str(m.text)}},updateTransforms:serverTime("at")}],u.token); toast("وصل البلاغ لصاحب التطبيق.");}
+  catch(e){toast("لم يُرسل البلاغ، وربما أبلغت عنها من قبل.");}
+}
+setInterval(()=>{if(tab==="chat"&&!document.hidden) loadChat(false);},8000);
+
+/* مراسلة المالك والتقييم */
+document.addEventListener("submit",async e=>{
+  const id=e.target.id; if(id!=="ownerForm"&&id!=="rateForm") return;
+  e.preventDefault(); const f=new FormData(e.target);
+  await sync();
+  if(!S.status) return toast("تعذّر الاتصال. اكتب اسمك وتأكد من الإنترنت.");
+  try{
+    const u=await player();
+    if(id==="ownerForm"){
+      const text=String(f.get("text")).trim(); if(!text) return;
+      await commit([{update:{name:`${ROOT}/inbox/${newId()}`,fields:{uid:str(u.uid),name:str(f.get("as")==="anon"?"مجهول":myName()),text:str(text),read:{booleanValue:false}}},updateTransforms:serverTime("at")}],u.token);
+      toast("وصلت رسالتك ✓");
+    } else {
+      await commit([{update:{name:`${ROOT}/ratings/${u.uid}`,fields:{name:str(myName()),stars:int(+f.get("stars")),comment:str(String(f.get("comment")).trim())}},updateTransforms:serverTime("at")}],u.token);
+      toast("شكراً لتقييمك 🌿");
+    }
+    e.target.reset();
+  }catch(err){toast("لم يتم الإرسال. حاول لاحقاً.");}
+});
+
+/* ========= المسابقة الصعبة: (السؤال، ثم الصحيحة أولاً) ========= */
+const HARD=[
+["ما السورة التي فيها سجدتا تلاوة؟","الحج","السجدة","العلق"],
+["من الصحابي المذكور باسمه في القرآن؟","زيد بن حارثة","أبو بكر الصديق","عمر بن الخطاب"],
+["ما السورة المختومة بذكر صحف إبراهيم وموسى؟","الأعلى","النجم","الغاشية"],
+["كم سنة لبث نوح في قومه كما في سورة العنكبوت؟","950","1000","900"],
+["ما أول غزوة غزاها النبي ﷺ بنفسه؟","الأبواء","بدر","بواط"],
+["من أول قادة المسلمين في غزوة مؤتة؟","زيد بن حارثة","جعفر بن أبي طالب","عبد الله بن رواحة"],
+["من تولى جمع القرآن في عهد أبي بكر؟","زيد بن ثابت","أُبيّ بن كعب","عبد الله بن مسعود"],
+["من لُقّب بأمين هذه الأمة؟","أبو عبيدة بن الجراح","عبد الرحمن بن عوف","سعد بن أبي وقاص"],
+["من الصحابي الذي اهتز لموته عرش الرحمن؟","سعد بن معاذ","سعد بن عبادة","أسيد بن حضير"],
+["من حواريّ رسول الله ﷺ؟","الزبير بن العوام","طلحة بن عبيد الله","مصعب بن عمير"],
+["من الصحابي الملقب بغسيل الملائكة؟","حنظلة بن أبي عامر","حمزة بن عبد المطلب","أنس بن النضر"],
+["في أي سنة هجرية كان صلح الحديبية؟","السادسة","السابعة","الخامسة"],
+["ما السورتان الملقبتان بالزهراوين؟","البقرة وآل عمران","الأنعام والأعراف","يس والصافات"],
+["من أول من جهر بالقرآن في مكة بعد النبي ﷺ؟","عبد الله بن مسعود","عمر بن الخطاب","خباب بن الأرت"],
+["من صاحب سر رسول الله ﷺ؟","حذيفة بن اليمان","أنس بن مالك","معاذ بن جبل"],
+["كم لبث أصحاب الكهف في كهفهم؟","309 سنين","300 يوم","390 سنة"],
+["كم عدد الأنبياء المذكورين بأسمائهم في القرآن؟","خمسة وعشرون","ثمانية عشر","ثلاثة وثلاثون"],
+["ما رقم آية الدَّين، أطول آية، في سورة البقرة؟","282","255","286"]];
+const hardQuestions=()=>shuffle(HARD,seeded("hard"+weekKey())).slice(0,10);
+const rowsHTML=rows=>[...rows].sort((a,b)=>b.score-a.score).map((x,i)=>`<div class="quest"><span>${["🥇","🥈","🥉"][i]||"▫️"} ${esc(x.name)}</span><b>${x.score}/10</b></div>`).join("")||'<p class="muted">لا نتائج بعد.</p>';
+function renderExpert(){
+  if(S.expert.week!==weekKey()) S.expert={week:weekKey(),i:0,score:0,pick:-1,sent:false};
+  const z=S.expert;
+  if(z.i>=10) $("#expert").innerHTML=`<h2 style="margin-top:0">🧠 تحدي الخبراء: ${z.score}/10</h2><p class="muted">محاولة واحدة كل أسبوع.</p>`;
+  else{
+    const q=hardQuestions()[z.i], opts=shuffle(q.slice(1),seeded("h"+weekKey()+z.i)), done=z.pick>=0;
+    $("#expert").innerHTML=`<div class="row between"><b>🧠 تحدي الخبراء (20 نقطة للإجابة)</b><span class="pill">${z.i+1} من 10</span></div><h2>${q[0]}</h2>`+
+      opts.map((o,k)=>`<button class="opt ${done&&o===q[1]?"ok":done&&k===z.pick?"no":""}" data-act="hard" data-v="${k}" ${done?"disabled":""}>${o}</button>`).join("")+
+      (done?'<button class="btn" data-act="nextHard" style="margin-top:12px">التالي</button>':"");
+  }
+  $("#expertBoard").innerHTML="<b>ترتيب الخبراء</b>"+(active()?rowsHTML(online.expert||[]):`<p class="muted">${gateText()}</p>`);
 }
 
 /* تشجيع أثناء استخدام التطبيق */
@@ -973,13 +1107,71 @@ setInterval(()=>{
   msgIndex++; renderHello(); toast(dl().m[msgIndex%dl().m.length]);
 },10*60*1000);
 
+/* ========= صلاة الضحى ========= */
+function renderDuha(){
+  const n=S.day.duha||0;
+  $("#duha").innerHTML=`<div class="card"><h2 style="margin-top:0">🌞 صلاة الضحى</h2>
+  <p><b>وقتها:</b> من بعد شروق الشمس وارتفاعها (نحو ربع ساعة بعد الشروق) إلى قُبيل الظهر. والأفضل حين يشتد الحر، لقوله ﷺ: «صَلَاةُ الْأَوَّابِينَ حِينَ تَرْمَضُ الْفِصَالُ» <span class="src">(رواه مسلم 748)</span></p>
+  <p style="margin-top:8px"><b>ركعاتها:</b> أقلها ركعتان، وتُصلى أربعاً أو أكثر، ركعتين ركعتين. وقد صلّاها النبي ﷺ أربعاً ويزيد ما شاء الله <span class="src">(مسلم 719)</span>، وصلّى ثماني ركعات يوم فتح مكة <span class="src">(البخاري 1176، ومسلم 336)</span>.</p>
+  <p style="margin-top:8px"><b>فضلها:</b> على كل مَفصِل من الإنسان صدقة كل يوم، «وَيُجْزِئُ مِنْ ذَلِكَ رَكْعَتَانِ يَرْكَعُهُمَا مِنَ الضُّحَى» <span class="src">(رواه مسلم 720)</span>. وأوصى بها النبي ﷺ أبا هريرة رضي الله عنه <span class="src">(البخاري 1981، ومسلم 721)</span>.</p></div>
+  <div class="card" style="text-align:center"><b>${n?`صلّيت اليوم ${n} ركعات، تقبّل الله منك`:"هل صلّيت الضحى اليوم؟"}</b>
+  <div class="row" style="justify-content:center;margin-top:10px">${[2,4,6,8].map(k=>`<button class="chip ${n===k?"on":""}" data-act="duha" data-v="${k}" aria-pressed="${n===k}">${k} ركعات</button>`).join("")}</div>
+  <button class="btn ghost" data-act="duhaRemind" style="margin-top:12px">${S.duhaRemind?"🔔 التذكير مفعّل":"🔕 التذكير متوقف"}</button>
+  <p class="muted">يظهر التذكير من 8 إلى 11 صباحاً والتطبيق مفتوح.</p></div>`;
+}
+function setDuha(k){
+  const was=S.day.duha||0; S.day.duha=was===k?0:k;
+  if(S.day.duha&&!was){markActive();logIt("duha","🌞 صلاة الضحى");addPoints(20);feedback();}
+  if(!S.day.duha&&was){unlog("duha");addPoints(-20);}
+}
+function duhaNudge(){
+  const h=new Date().getHours();
+  if(!S.duhaRemind||S.day.duha||S.day.duhaNudged||h<8||h>=11||document.hidden||$("#welcome").classList.contains("on")) return;
+  S.day.duhaNudged=true; save(); toast("🌞 وقت صلاة الضحى، ولو ركعتين.");
+}
+setInterval(duhaNudge,60000);
+
+/* ========= المقالات والدعم النفسي: أضف أو عدّل من هنا ========= */
+const ARTICLES=[
+["القليل الدائم",["قال النبي ﷺ: «أَحَبُّ الْأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ» (رواه البخاري 6464، ومسلم 783).","لا تبدأ بحمل ثقيل تتركه بعد أسبوع. اختر عملاً صغيراً تقدر عليه كل يوم: صفحة قرآن، أو ركعتين، أو أذكار الصباح. وإن فاتك يوم فعُد في اليوم التالي دون جلد لنفسك."]],
+["النية أولاً",["قال النبي ﷺ: «إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى» (رواه البخاري 1، ومسلم 1907).","عملك ودراستك وخدمة أهلك يمكن أن تكون لك فيها أجر إذا قصدت بها وجه الله. جدّد نيتك في أول يومك."]],
+["صدقات لا تحتاج مالاً",["قال النبي ﷺ: «وَالْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ» (رواه البخاري 2989، ومسلم 1009).","وقال: «تَبَسُّمُكَ فِي وَجْهِ أَخِيكَ لَكَ صَدَقَةٌ» (رواه الترمذي 1956).","سؤالك عن صديق غائب، وإصلاحك بين اثنين، وإماطتك الأذى عن الطريق، كلها أبواب خير."]],
+["باب التوبة مفتوح",["قال الله تعالى: ﴿قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ ۚ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا﴾ (الزمر: 53).","مهما تكرر الخطأ فلا تيأس. اندم، وأقلع، واعزم ألا تعود، وإن كان فيه حق لإنسان فرُدّه."]]];
+const SUPPORT=[
+["حين تثقل عليك الضغوط",["خذ نفساً هادئاً: شهيق في أربع ثوانٍ، وزفير أطول في ست، وكرر ذلك دقيقتين.","اكتب ما يشغلك، وافصل بين ما تقدر على تغييره وما لا تقدر، ثم ابدأ بخطوة واحدة صغيرة.","تحدث مع شخص تثق به. طلب المساعدة قوة."]],
+["الحزن والاكتئاب",["الاكتئاب مرض له علاج، وليس دليلاً على ضعف الإيمان. والدعاء والصلاة سند، ولا يغنيان عن العلاج عند الحاجة.","إذا استمر الحزن أو فقدان المتعة أسبوعين أو أكثر، أو تأثر نومك وأكلك وعملك، فراجع طبيباً أو مختصاً نفسياً.","ولا توقف دواءً وصفه الطبيب من نفسك."]],
+["عادات صغيرة تسند النفس",["ثبّت موعد نومك واستيقاظك قدر المستطاع.","تعرّض لضوء النهار وامشِ ولو عشر دقائق.","قلّل التصفح الطويل، خصوصاً قبل النوم، ولا تنقطع عن الناس."]],
+["كيف تساند صديقاً",["أنصت دون مقاطعة أو أحكام، ولا تقل له «كبّر دماغك».","اسأله بصدق عما يحتاج، وشجعه على زيارة مختص، واعرض أن ترافقه.","وإن تحدث عن إيذاء نفسه فلا تتركه وحده، وأبلغ أهله أو الطوارئ فوراً."]]];
+let moreTab="art";
+const moreChips=()=>`<div class="chips">${[["art","📚 مقالات"],["sup","🤍 دعم نفسي"],["msg","✉️ راسل المالك"],["rate","⭐ قيّمنا"]].map(x=>`<button class="chip ${moreTab===x[0]?"on":""}" data-act="more" data-v="${x[0]}">${x[1]}</button>`).join("")}</div>`;
+const FORMS={
+msg:`<form class="card" id="ownerForm"><h2 style="margin-top:0">✉️ تواصل مع المالك</h2><textarea class="input" name="text" maxlength="1000" required placeholder="رسالتك أو سؤالك أو طلبك"></textarea>
+<div class="pick"><label><input type="radio" name="as" value="name" checked> باسمي</label><label><input type="radio" name="as" value="anon"> مجهول</label></div><p class="muted">«مجهول» لا يعرض اسمك في الرسالة، لكن يمكن للمالك معرفتك عند الإساءة.</p><button class="btn">إرسال</button></form>`,
+rate:`<form class="card" id="rateForm"><h2 style="margin-top:0">⭐ قيّم التطبيق</h2><div class="pick">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="stars" value="${n}" required> ${n} ⭐</label>`).join("")}</div><textarea class="input" name="comment" maxlength="500" placeholder="ملاحظتك (اختياري)"></textarea><button class="btn" style="margin-top:8px">إرسال التقييم</button></form>`};
+function renderMore(){
+  const list=moreTab==="art"?ARTICLES:SUPPORT;
+  if($("#more").dataset.tab===moreTab) return; /* لا نغلق المقال المفتوح عند إعادة العرض */
+  $("#more").dataset.tab=moreTab;
+  if(FORMS[moreTab]){$("#more").innerHTML=moreChips()+FORMS[moreTab];return;}
+  $("#more").innerHTML=moreChips()+
+  (moreTab==="sup"?`<div class="card warn"><b>إن كانت تراودك أفكار لإيذاء نفسك، فلا تبقَ وحدك الآن.</b><br>كلّم شخصاً قريباً منك، واتصل بالطوارئ. في مصر: الخط الساخن للصحة النفسية <b dir="ltr">16328</b>، والإسعاف <b dir="ltr">123</b>. وفي غيرها اتصل برقم الطوارئ في بلدك.</div>`:"")+
+  list.map(a=>`<details class="card art"><summary>${a[0]}</summary>${a[1].map(t=>`<p>${t}</p>`).join("")}</details>`).join("")+
+  (moreTab==="sup"?'<p class="muted">هذه نصائح عامة للمساندة، وليست تشخيصاً ولا علاجاً. في الحالات الشديدة أو المستمرة استشر مختصاً نفسياً.</p>':"");
+}
+
 /* ========= 10) الأحداث ========= */
-const TABS=[["garden","🌿","بستاني"],["prayers","🕌","صلواتي"],["khatma","📖","ختمتي"],["adhkar","📿","الأذكار"],["tasbih","⭕","المسبحة"],["quiz","🏆","المسابقة"]];
-let tab="garden";
+const TABS=[["garden","🌿","بستاني"],["worship","🕌","عباداتي"],["quiz","🏆","المسابقة"],["chat","💬","المجلس"],["more","📚","المزيد"]];
+const SUBS=[["prayers","الصلوات"],["duha","الضحى"],["khatma","الختمة"],["adhkar","الأذكار"],["tasbih","المسبحة"]];
+let tab="garden",lastSub="prayers";
 function go(id){
+  if(id==="worship") id=lastSub;
   tab=id;
-  TABS.forEach(t=>$("#s-"+t[0]).classList.toggle("on",t[0]===id));
-  $("#nav").innerHTML=TABS.map(t=>`<button class="${t[0]===id?"on":""}" data-act="tab" data-v="${t[0]}" ${t[0]===id?'aria-current="page"':""}><span>${t[1]}</span>${t[2]}</button>`).join("");
+  const isSub=SUBS.some(x=>x[0]===id), main=isSub?"worship":id; if(isSub) lastSub=id;
+  document.querySelectorAll("main section").forEach(e=>e.classList.toggle("on",e.id==="s-"+id));
+  $("#nav").innerHTML=TABS.map(t=>`<button class="${t[0]===main?"on":""}" data-act="tab" data-v="${t[0]}" ${t[0]===main?'aria-current="page"':""}><span>${t[1]}</span>${t[2]}</button>`).join("");
+  $("#subnav").classList.toggle("on",isSub);
+  $("#subnav").innerHTML=SUBS.map(t=>`<button class="chip ${t[0]===id?"on":""}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join("");
+  $("#hello").hidden=id!=="garden";
   $("#tip").style.display="none"; scrollTo(0,0); renderAll();
 }
 const ACTIONS={
@@ -1006,13 +1198,19 @@ const ACTIONS={
   target:v=>{S.tasbih.target=+v;S.tasbih.count=0;},
   tReset:()=>{S.tasbih.count=0;},
   share:()=>share(),
+  duha:v=>setDuha(+v),
+  duhaRemind:()=>{S.duhaRemind=!S.duhaRemind;},
+  more:v=>{moreTab=v;},
   rename:()=>welcome(true),
   answer:v=>{const z=S.quiz,q=weekQuestions()[z.i];if(z.pick>=0)return;z.pick=+v;
     if(shuffle(q.slice(1),seeded(weekKey()+z.i))[z.pick]===q[1]){z.score++;floatText("إجابة صحيحة ✓");feedback();}},
-  nextQ:()=>{const z=S.quiz;z.i++;z.pick=-1;if(z.i===10){uploadScore().then(()=>loadBoard(true));logIt("quiz","🏆 مسابقة الأسبوع: "+z.score+"/10");celebrate();}},
+  nextQ:()=>{const z=S.quiz;z.i++;z.pick=-1;if(z.i===10){loadBoard(true);logIt("quiz","🏆 مسابقة الأسبوع: "+z.score+"/10");celebrate();}},
   sendScore:()=>sendScore(),
   refresh:()=>{loadBoard(true);},
-  admin:()=>showUsers(),
+  report:v=>report(v),
+  hard:v=>{const z=S.expert,q=hardQuestions()[z.i];if(z.pick>=0)return;z.pick=+v;
+    if(shuffle(q.slice(1),seeded("h"+weekKey()+z.i))[z.pick]===q[1]){z.score++;addPoints(20);feedback();}},
+  nextHard:()=>{const z=S.expert;z.i++;z.pick=-1;if(z.i===10){logIt("expert","🧠 تحدي الخبراء: "+z.score+"/10");loadBoard(true);}},
   backup:()=>backup(),
   restore:()=>$("#restoreFile").click(),
   moreLog:()=>{logDays+=14;},
@@ -1037,7 +1235,8 @@ document.addEventListener("click",e=>{
   ensureDay();
   ACTIONS[act](v,el); save();
   if(act!=="tab") renderAll();
-  else if(v==="quiz") loadBoard();
+  else if(v==="quiz"){sync();loadBoard();}
+  else if(v==="chat"){sync();loadChat(true);}
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape"){closeModal();$("#tip").style.display="none";return;}
@@ -1065,8 +1264,8 @@ S.juz=S.juz||[];
 if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 ensureDay();
 go("garden");
-welcome(!S.name||!S.consent);
-showOwnerButton(); register(); loadBoard(true);
+welcome(!S.name||S.consentV<2);
+showGate(); sync().then(()=>loadBoard(true)); setTimeout(duhaNudge,4000);
 </script>
 </body>
 </html>
